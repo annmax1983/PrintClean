@@ -4,11 +4,13 @@ Turn the page you are on into a clean printable sheet: the article stays, the na
 
 ## What it does
 
-- Extracts the article from the page in front of you and opens it in its own tab, typeset on a paper-like sheet. The original page is never modified.
-- Adjustable font size, line height and measure; A4 or Letter; three margin presets; the article header on or off; black-and-white and images-off switches.
+- One button: extract the article from the page in front of you and open it as a preview typeset on a paper-like sheet — the same sheet the printer will produce. The original page is never modified. Short pages can still be previewed with the explicit “Preview this page anyway” action.
+- Recent prints: the last 30 pages you previewed, one tap to open again. Titles and addresses only, stored on this device, clearable in one click.
+- Adjustable font size, line height and measure; A4 or Letter; three margin presets; the article header on or off; black-and-white and images-off switches. The same typography is used on screen and in print.
 - Print, or use the browser's Save as PDF. Tables, code blocks, quotes and figures are kept off page breaks.
-- Batch mode takes a list of addresses and gives each one its own sheet — one article per page, never interleaved.
-- Shadow DOM is followed, `<picture>`/`srcset` resolved, lazy images found, 1×1 tracking pixels dropped, every URL made absolute.
+- Batch mode takes a list of addresses and gives each one its own sheet — one article per page, never interleaved. It reads static HTML only; pages that require JavaScript may be skipped. It sits one link below the main button, not beside it.
+- Settings are four decisions on one screen — text size, line width, paper, images. Rules, licence and rule bundles live on a separate options page, opened from the bottom of the settings panel.
+- Shadow DOM is followed, `<picture>`/`srcset` resolved, lazy images found, 1×1 tracking pixels dropped, every URL made absolute. Images can be turned back on in the reader even when the batch started with images off.
 
 **Pro** adds:
 
@@ -23,6 +25,7 @@ Turn the page you are on into a clean printable sheet: the article stays, the na
 | Clean and print the current page | ✅ | ✅ |
 | Type, paper, margins, article header, mono, images | ✅ | ✅ |
 | Batch pages per run | 3 | 50 |
+| Recent prints on the front page | ✅ (30) | ✅ (30) |
 | Custom selectors per site | — | ✅ |
 | Global selector list | — | ✅ (24 per list, 60 sites) |
 | Rules bundle export / import | — | ✅ |
@@ -37,7 +40,7 @@ npm install        # only devDependency: terser
 npm run locales    # regenerate the six _locales files from tools/make-locales.js
 npm run icons      # bake icons/ + assets/icon-master.png
 npm test           # node --test: common logic, extraction, rules bundle, i18n, wiring, manifest
-npm run e2e        # real Chrome + fixtures: 57 assertions on extraction and the reader
+npm run e2e        # real Chrome + fixtures: 72 assertions on extraction and the reader
 npm run build      # minify and write publish/printclean-v<version>.zip
 npm run verify     # unpack the zip and load the packed popup and reader
 node tools/shoot.js  # five 1280×800 store shots + promo.png, from the real popup
@@ -57,10 +60,10 @@ node tools/shoot.js  # five 1280×800 store shots + promo.png, from the real pop
 
 ## Design notes
 
-- **No mandatory `<all_urls>`.** Single-page printing uses `activeTab` only. Batch mode asks for host access with `chrome.permissions.request` inside the click handler, so the prompt is tied to a user gesture; the grant lives in `optional_host_permissions`.
-- **No CDP, no offscreen document, no `downloads`.** The batch runs in the reader tab: `fetch` the listed pages, `DOMParser`, extract, one sheet per article, then the browser's own print dialog. This keeps the build MV3-safe and makes a Firefox twin possible.
-- **The article never touches disk.** It is written to `chrome.storage.session` (memory, cleared when the browser closes) and the reader deletes it as soon as it renders.
-- **Keep beats hide.** A `keep` selector protects the whole subtree from the junk classifier and both cleanup passes, so a rule written by hand cannot be undone by a heuristic.
+- **No mandatory `<all_urls>`.** Single-page printing uses `activeTab` only. Batch mode asks for access to the hosts in the pasted list with `chrome.permissions.request` inside the click handler, so the prompt is tied to a user gesture; the grant lives in `optional_host_permissions`.
+- **No CDP, no offscreen document, no `downloads`.** The batch runs in the reader tab: `fetch` the listed static HTML, `DOMParser`, extract, one sheet per article, then the browser's own print dialog. This keeps the build MV3-safe and makes a Firefox twin possible.
+- **The article never touches disk.** It is written to `chrome.storage.session` (memory, cleared when the browser closes) and the reader deletes it as soon as it renders. The only thing kept in `chrome.storage.local` is the recent-print list: 30 titles and addresses, no text, clearable from the popup.
+- **Keep beats hide for safe content.** A `keep` selector protects structural content such as `aside`, `nav` and form labels from the junk classifier and cleanup passes. Scripts, embeds and other active content are always removed.
 
 ## Layout
 
@@ -70,6 +73,7 @@ background.js      messages, scripting.executeScript, payload storage, reader ta
 content/extract.js the extractor: scoring, whitelist clone, cleanup, shadow DOM, word count
 license.js         Creem licence activation (shared family module)
 popup/             the real UI (popup.html / popup.css / popup.js)
+options/           the occasional surface: selectors, licence, import/export
 reader/            the clean sheet (reader.html / reader.css / reader.js)
 _locales/          en, zh_CN, ja, de, es, fr — generated by tools/make-locales.js
 icons/             generated by tools/make-icons.js
@@ -88,6 +92,6 @@ This repository builds the Chrome/Edge package (`background.service_worker`). A 
 
 ## Status
 
-v1.0.0 is feature-complete and packaged (`publish/printclean-v1.0.0.zip`), and it is live on Microsoft Edge Add-ons ([Install for Edge](https://microsoftedge.microsoft.com/addons/detail/ldohlkpniclllenepagjbdkdeikdgced)) — the Chrome Web Store and Firefox Add-ons spots on the product page are still literal "Coming Soon".
+`npm run build` writes the current package to `publish/`: recent-print history in the popup, a dedicated options page for rules and license, and extractor fixes for faded and collapsed content. The published store listing is live on Microsoft Edge Add-ons ([Install for Edge](https://microsoftedge.microsoft.com/addons/detail/ldohlkpniclllenepagjbdkdeikdgced)) — the Chrome Web Store and Firefox Add-ons spots on the product page are still literal "Coming Soon".
 
 Pricing (one-time, two activations) lives outside this repo: the single source of truth is `annmax-site/js/plans.js` plus the product in the Creem dashboard, and `creems/src/db/migrations/0012_plans_printclean.sql` mirrors it on the checkout side (`creem_plan_id` stays NULL until the product exists). The product page, the extensions index card, the homepage grid and the plan row are all in place.
