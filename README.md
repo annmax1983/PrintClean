@@ -5,17 +5,18 @@ Turn the page you are on into a clean printable sheet: the article stays, the na
 ## What it does
 
 - One button: extract the article from the page in front of you and open it as a preview typeset on a paper-like sheet — the same sheet the printer will produce. The original page is never modified. Short pages can still be previewed with the explicit “Preview this page anyway” action.
-- Recent prints: the last 30 pages you previewed, one tap to open again. Titles and addresses only, stored on this device, clearable in one click.
-- Adjustable font size, line height and measure; A4 or Letter; three margin presets; the article header on or off; black-and-white and images-off switches. The same typography is used on screen and in print.
+- Recent prints: the last 30 pages you previewed, five at a time with “Show all” for the rest, and a × to drop a single entry. Clicking one opens the page in a hidden tab and reads it there, so pages that need JavaScript work too. Titles and addresses only, stored on this device, clearable in one click.
+- Adjustable font size, line height and measure; A4 or Letter; three margin presets; the article header on or off; black-and-white and images-off switches. The same typography is used on screen and in print. The print dialog stays closed by default — the preview opens first, and “Open the print dialog automatically” is one switch away.
 - Print, or use the browser's Save as PDF. Tables, code blocks, quotes and figures are kept off page breaks.
-- Batch mode takes a list of addresses and gives each one its own sheet — one article per page, never interleaved. It reads static HTML only; pages that require JavaScript may be skipped. It sits one link below the main button, not beside it.
-- Settings are four decisions on one screen — text size, line width, paper, images. Rules, licence and rule bundles live on a separate options page, opened from the bottom of the settings panel.
+- Batch mode takes a list of addresses and gives each one its own sheet — one article per page, never interleaved. It reads static HTML only; pages that require JavaScript may be skipped, and every failed sheet carries an “Open original” link. It sits one link below the main button, not beside it.
+- Settings are one screen: the licence at the top, then printing (auto print, images, black-and-white, header, paper, margins) and typography (size, line height, measure). Rules and rule bundles live on a separate options page, opened from the bottom of the settings panel.
 - Shadow DOM is followed, `<picture>`/`srcset` resolved, lazy images found, 1×1 tracking pixels dropped, every URL made absolute. Images can be turned back on in the reader even when the batch started with images off.
 
 **Pro** adds:
 
-- Batch up to 50 pages at a time (free tier: 3).
-- Custom CSS selectors — hide anything, or pin what the extractor dropped — remembered per site, with an "everywhere" list on top.
+- Batch up to 50 pages at a time (free tier: 3), plus “Print every open tab” — every http(s) tab in the current window is read in place, including pages built by JavaScript.
+- A visual element picker: click “Hide an element” or “Keep an element” in the popup, then click the block on the page. The generated selector is saved for that site — no CSS knowledge needed.
+- Custom CSS selectors by hand too, remembered per site, with an “everywhere” list on top.
 - Rules bundle export and import as a JSON file; importing merges instead of replacing.
 
 ## Free vs Pro
@@ -25,7 +26,9 @@ Turn the page you are on into a clean printable sheet: the article stays, the na
 | Clean and print the current page | ✅ | ✅ |
 | Type, paper, margins, article header, mono, images | ✅ | ✅ |
 | Batch pages per run | 3 | 50 |
+| Print every open tab in the window | — | ✅ |
 | Recent prints on the front page | ✅ (30) | ✅ (30) |
+| Visual element picker (hide / keep) | — | ✅ |
 | Custom selectors per site | — | ✅ |
 | Global selector list | — | ✅ (24 per list, 60 sites) |
 | Rules bundle export / import | — | ✅ |
@@ -60,9 +63,9 @@ node tools/shoot.js  # five 1280×800 store shots + promo.png, from the real pop
 
 ## Design notes
 
-- **No mandatory `<all_urls>`.** Single-page printing uses `activeTab` only. Batch mode asks for access to the hosts in the pasted list with `chrome.permissions.request` inside the click handler, so the prompt is tied to a user gesture; the grant lives in `optional_host_permissions`.
+- **No mandatory `<all_urls>`.** Single-page printing uses `activeTab` only. Batch mode asks for access to the hosts in the pasted list with `chrome.permissions.request` inside the click handler, so the prompt is tied to a user gesture; the grant lives in `optional_host_permissions`. “Print every open tab” asks for the same host grant once, then reads each tab in place; the element picker is injected into the current tab only when its button is clicked.
+- **The article never touches disk.** It is written to `chrome.storage.session` (memory, cleared when the browser closes) and the reader deletes it as soon as it renders. The only things kept in `chrome.storage.local` are the recent-print list (30 titles and addresses, no text) and the last pasted batch list; both are cleared by “Clear” in the popup, and “Reset settings” clears everything.
 - **No CDP, no offscreen document, no `downloads`.** The batch runs in the reader tab: `fetch` the listed static HTML, `DOMParser`, extract, one sheet per article, then the browser's own print dialog. This keeps the build MV3-safe and makes a Firefox twin possible.
-- **The article never touches disk.** It is written to `chrome.storage.session` (memory, cleared when the browser closes) and the reader deletes it as soon as it renders. The only thing kept in `chrome.storage.local` is the recent-print list: 30 titles and addresses, no text, clearable from the popup.
 - **Keep beats hide for safe content.** A `keep` selector protects structural content such as `aside`, `nav` and form labels from the junk classifier and cleanup passes. Scripts, embeds and other active content are always removed.
 
 ## Layout
@@ -71,6 +74,7 @@ node tools/shoot.js  # five 1280×800 store shots + promo.png, from the real pop
 common.js          pure logic: settings, selectors, site rules, URL list, page rule, rules bundle
 background.js      messages, scripting.executeScript, payload storage, reader tab
 content/extract.js the extractor: scoring, whitelist clone, cleanup, shadow DOM, word count
+content/picker.js  the visual element picker, injected only while picking
 license.js         Creem licence activation (shared family module)
 popup/             the real UI (popup.html / popup.css / popup.js)
 options/           the occasional surface: selectors, licence, import/export
@@ -92,6 +96,6 @@ This repository builds the Chrome/Edge package (`background.service_worker`). A 
 
 ## Status
 
-`npm run build` writes the current package to `publish/`: recent-print history in the popup, a dedicated options page for rules and license, and extractor fixes for faded and collapsed content. The published store listing is live on Microsoft Edge Add-ons ([Install for Edge](https://microsoftedge.microsoft.com/addons/detail/ldohlkpniclllenepagjbdkdeikdgced)) — the Chrome Web Store and Firefox Add-ons spots on the product page are still literal "Coming Soon".
+`npm run build` writes the current package to `publish/`: recent-print history in the popup, a dedicated options page for rules and license, a visual element picker and “print every open tab” for Pro, and extractor fixes for faded and collapsed content. The published store listing is live on Microsoft Edge Add-ons ([Install for Edge](https://microsoftedge.microsoft.com/addons/detail/ldohlkpniclllenepagjbdkdeikdgced)) — the Chrome Web Store and Firefox Add-ons spots on the product page are still literal "Coming Soon".
 
 Pricing (one-time, two activations) lives outside this repo: the single source of truth is `annmax-site/js/plans.js` plus the product in the Creem dashboard, and `creems/src/db/migrations/0012_plans_printclean.sql` mirrors it on the checkout side (`creem_plan_id` stays NULL until the product exists). The product page, the extensions index card, the homepage grid and the plan row are all in place.
